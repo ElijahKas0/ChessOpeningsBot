@@ -1,15 +1,90 @@
+mod bot;
+mod chess;
+mod openings;
+mod renderer;
+
+use std::sync::{Arc, Mutex};
+
 use teloxide::prelude::*;
+
+use bot::{
+    Commands,
+    OpeningsInfoStorage,
+    SessionStorage,
+};
+use openings::OpeningClient;
+use renderer::BoardRenderer;
+
+fn parse_command(text: &str) -> Option<Commands> {
+    if let Some((command, arg)) = text.split_once(' ') {
+        match command {
+            "/train" => Some(Commands::Train(arg.to_string())),
+            _ => None,
+        }
+    } else {
+        match text {
+            "/help" => Some(Commands::Help),
+            "/start" => Some(Commands::Start),
+            "/openings" => Some(Commands::Openings),
+            _ => Some(Commands::Move(text.to_string())),        
+        }
+    }
+}
 
 #[tokio::main]
 async fn main() {
     pretty_env_logger::init();
-    log::info!("Starting throw dice bot...");
+
+    log::info!("Starting chess opening trainer bot...");
+
+    let session_storage = Arc::new(
+        Mutex::new(SessionStorage::new()),
+    );
+
+    let openings_storage = Arc::new(
+        OpeningsInfoStorage::new(
+            vec!["RuyLopez".to_string()],
+        ),
+    );
+
+    let opening_client = Arc::new(
+        OpeningClient::new()
+    );
+
+    let renderer = Arc::new(
+        BoardRenderer::new(480)
+    );
 
     let bot = Bot::from_env();
 
-    teloxide::repl(bot, |bot: Bot, msg: Message| async move {
-        bot.send_dice(msg.chat.id).await?;
-        Ok(())
-    })
+    teloxide::repl(
+        bot,
+        |bot: Bot,
+        msg: Message,
+        openings_storage: Arc<OpeningsInfoStorage>,
+        session_storage: Arc<Mutex<SessionStorage>>,
+        opening_client:Arc<OpeningClient>,
+        renderer: Arc<BoardRenderer>| async move {
+            let Some(text) = msg.text() else {
+                return Ok(());
+            };
+
+            let Some(command) = parse_command(text) else {
+                return Ok(());
+            };
+
+            command
+                .process(
+                    &bot,
+                    &msg,
+                    openings_storage,
+                    session_storage,
+                    opening_client,
+                    renderer,
+                )
+                .await?;
+            Ok(())
+        }
+    )
     .await;
 }
