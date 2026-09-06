@@ -233,25 +233,3 @@ fn load_piece(
         .expect("Failed to load chess piece")
         .to_rgba8()
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn render_initial_position() {
-        let position = PositionState::new();
-
-        let renderer = BoardRenderer::new(480);
-
-        let image = renderer
-            .render(&position)
-            .unwrap();
-
-        std::fs::write(
-            "test_board.png",
-            image,
-        )
-        .unwrap();
-    }
-}

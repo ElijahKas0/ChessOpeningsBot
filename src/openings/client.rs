@@ -50,24 +50,26 @@ impl OpeningClient {
     
     pub async fn get_opening_lines(
         &self,
-    ) -> Result<HashMap<String, Vec<Line>>, reqwest::Error>
-    {
+    ) -> Result<HashMap<String, Vec<Line>>, reqwest::Error> {
         let mut openings = HashMap::new();
 
         for url in [ECO_A, ECO_B, ECO_C, ECO_D, ECO_E] {
-
-            let category =
-                self.load_category(url).await?;
+            let category = self.load_category(url).await?;
 
             for (_, opening) in category {
+                let base_name = opening
+                    .name
+                    .split(':')
+                    .next()
+                    .unwrap_or(&opening.name)
+                    .trim()
+                    .to_string();
 
                 openings
-                    .entry(opening.name.clone())
+                    .entry(base_name)
                     .or_insert_with(Vec::new)
                     .push(
-                        OpeningParser::parse_line(
-                            &opening.moves
-                        )
+                        OpeningParser::parse_line(&opening.moves)
                     );
             }
         }
