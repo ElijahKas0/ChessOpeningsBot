@@ -9,30 +9,30 @@ use crate::chess::{
 };
 
 pub struct OpeningsInfoStorage {
-    openings: Vec<OpeningInfo>,
+    openings: HashMap<String, Vec<Line>>,
 }
 
 impl OpeningsInfoStorage {
-    pub fn new(storage: Vec<String>) -> Self {
-        Self {
-            openings: storage
-                .iter()
-                .map(|name| OpeningInfo::new(name))
-                .collect(),
-        }
+    pub fn new(
+        openings: HashMap<String, Vec<Line>>
+    ) -> Self {
+        Self { openings }
     }
 
-    pub fn get_available_openings(&self) -> Vec<&str> {
+    pub fn get_available_openings(
+        &self,
+    ) -> Vec<&str> {
         self.openings
-            .iter()
-            .map(|opening| opening.name.as_str())
+            .keys()
+            .map(String::as_str)
             .collect()
     }
 
-    pub fn get_opening(&self, name: &str) -> Option<&OpeningInfo> {
-        self.openings
-            .iter()
-            .find(|opening| opening.name == name)
+    pub fn get_opening(
+        &self,
+        name: &str,
+    ) -> Option<&Vec<Line>> {
+        self.openings.get(name)
     }
 }
 

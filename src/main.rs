@@ -41,14 +41,17 @@ async fn main() {
         Mutex::new(SessionStorage::new()),
     );
 
-    let openings_storage = Arc::new(
-        OpeningsInfoStorage::new(
-            vec!["RuyLopez".to_string()],
-        ),
+    let opening_client = Arc::new(
+    OpeningClient::new()
     );
 
-    let opening_client = Arc::new(
-        OpeningClient::new()
+    let openings = opening_client
+        .get_opening_lines()
+        .await
+        .expect("failed to load openings");
+
+    let openings_storage = Arc::new(
+        OpeningsInfoStorage::new(openings)
     );
 
     let renderer = Arc::new(

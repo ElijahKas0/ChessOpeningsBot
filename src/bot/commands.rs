@@ -19,8 +19,8 @@ pub enum Commands {
     Move(String),
 }
 
-const WELCOME_MESSAGE: &str = "Welcome to chess";
-const COMMANDS: &str = "/help\n/start";
+const WELCOME_MESSAGE: &str = "Welcome to chess openings trainer";
+const COMMANDS: &str = "/help\n/start\nopenings\ntrain {opening_name}";
 
 impl Commands { 
     pub async fn process( 
@@ -69,21 +69,21 @@ impl Commands {
                     return Ok(());
                 }
 
-                let lines = opening_client
-                    .get_opening_lines(opening_name)
-                    .await?;
+                let lines = openings_storage
+                                    .get_opening(opening_name)
+                                    .cloned();
 
-                if lines.is_empty() {
+                                let Some(lines) = lines else {
                     bot.send_message(
                         msg.chat.id,
                         format!(
-                            "No lines found for opening: {opening_name}"
-                        )
+                            "Unknown opening: {opening_name}"
+                        ),
                     )
                     .await?;
 
                     return Ok(());
-                }
+                };
 
                 let user_session = UserSession::new(
                     opening_name.to_string(),
