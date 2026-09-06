@@ -65,7 +65,6 @@ async fn main() {
         move |bot: Bot, msg: Message| {
             let openings_storage = Arc::clone(&openings_storage);
             let session_storage = Arc::clone(&session_storage);
-            let opening_client = Arc::clone(&opening_client);
             let renderer = Arc::clone(&renderer);
 
             async move {
@@ -83,7 +82,6 @@ async fn main() {
                         &msg,
                         openings_storage,
                         session_storage,
-                        opening_client,
                         renderer,
                     )
                     .await?;

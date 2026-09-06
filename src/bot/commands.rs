@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex};
 
 use teloxide::{prelude::*, types::InputFile};
 
-use crate::openings::client::OpeningClient;
 use crate::renderer::BoardRenderer;
 use crate::chess::errors::TrainingError;
 
@@ -19,8 +18,8 @@ pub enum Commands {
     Move(String),
 }
 
-const WELCOME_MESSAGE: &str = "Welcome to chess openings trainer";
-const COMMANDS: &str = "/help\n/start\nopenings\ntrain {opening_name}";
+const WELCOME_MESSAGE: &str = "Welcome to chess openings trainer \ntype /help to display commands";
+const COMMANDS: &str = "/help\n/start\n/openings\n/train {type opening name}";
 
 impl Commands { 
     pub async fn process( 
@@ -29,7 +28,6 @@ impl Commands {
         msg: &Message, 
         openings_storage: Arc<OpeningsInfoStorage>, 
         session_storage: Arc<Mutex<SessionStorage>>,
-        opening_client: Arc<OpeningClient>,
         renderer: Arc<BoardRenderer>, 
     ) -> Result<(), BotError> { 
         match self { 
@@ -47,7 +45,7 @@ impl Commands {
             } 
             Commands::Openings => { 
                 let text = openings_storage 
-                    .get_available_openings() 
+                    .get_available_openings(10) 
                     .join("\n"
                 ); 
                 bot.send_message(

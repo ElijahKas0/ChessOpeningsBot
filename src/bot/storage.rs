@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use rand::seq::SliceRandom;
 
 use crate::chess::{
     Line,
@@ -21,10 +22,21 @@ impl OpeningsInfoStorage {
 
     pub fn get_available_openings(
         &self,
+        count: usize,
     ) -> Vec<&str> {
-        self.openings
+        let mut rng = rand::rng();
+
+        let mut openings: Vec<&str> = self
+            .openings
             .keys()
             .map(String::as_str)
+            .collect();
+
+        openings.shuffle(&mut rng);
+
+        openings
+            .into_iter()
+            .take(count)
             .collect()
     }
 
