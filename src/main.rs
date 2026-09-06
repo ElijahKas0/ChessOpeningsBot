@@ -59,32 +59,35 @@ async fn main() {
 
     teloxide::repl(
         bot,
-        |bot: Bot,
-        msg: Message,
-        openings_storage: Arc<OpeningsInfoStorage>,
-        session_storage: Arc<Mutex<SessionStorage>>,
-        opening_client:Arc<OpeningClient>,
-        renderer: Arc<BoardRenderer>| async move {
-            let Some(text) = msg.text() else {
-                return Ok(());
-            };
+        move |bot: Bot, msg: Message| {
+            let openings_storage = Arc::clone(&openings_storage);
+            let session_storage = Arc::clone(&session_storage);
+            let opening_client = Arc::clone(&opening_client);
+            let renderer = Arc::clone(&renderer);
 
-            let Some(command) = parse_command(text) else {
-                return Ok(());
-            };
+            async move {
+                let Some(text) = msg.text() else {
+                    return Ok(());
+                };
 
-            command
-                .process(
-                    &bot,
-                    &msg,
-                    openings_storage,
-                    session_storage,
-                    opening_client,
-                    renderer,
-                )
-                .await?;
-            Ok(())
-        }
+                let Some(command) = parse_command(text) else {
+                    return Ok(());
+                };
+
+                command
+                    .process(
+                        &bot,
+                        &msg,
+                        openings_storage,
+                        session_storage,
+                        opening_client,
+                        renderer,
+                    )
+                    .await?;
+
+                Ok(())
+            }
+        },
     )
     .await;
 }
