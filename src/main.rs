@@ -16,11 +16,14 @@ use openings::OpeningClient;
 use renderer::BoardRenderer;
 
 fn parse_command(text: &str) -> Option<Commands> {
-    if let Some((command, arg)) = text.split_once(' ') {
-        match command {
-            "/train" => Some(Commands::Train(arg.to_string())),
-            _ => None,
-        }
+    let parts: Vec<&str> = text.split_whitespace().collect();
+
+    if parts.len() >= 3 && parts[0]=="/train" {
+        let color = match parts.last() {
+            Some(color) => color.to_string(),
+            None => "White".to_string()
+        };
+        Some(Commands::Train(parts[1..parts.len() - 1].join(" "), color))
     } else {
         match text {
             "/help" => Some(Commands::Help),

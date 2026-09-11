@@ -11,5 +11,5 @@ pub use opening_tree::{
     OpeningTree,
 };
 
-pub use training_session::TrainingSession;
+pub use training_session::{TrainingSession, MoveEvent};
 pub use errors::TrainingError;

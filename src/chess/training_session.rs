@@ -1,7 +1,6 @@
 use rand::Rng;
 use shakmaty::{
-    san::San,
-    Move,
+    Color, Move, san::San,
 };
 
 use super::{
@@ -11,6 +10,31 @@ use super::{
     PositionState,
     TrainingError,
 };
+
+#[derive(Debug)]
+pub enum MoveEvent {
+    WrongMove,
+    CorrectMove,
+    LineFinished,
+    CompletedLine,
+    UserMove
+}
+
+pub enum ColorTraining {
+    White,
+    Black
+}
+
+impl ColorTraining {
+    pub fn training_color(&self) -> Result<Color, TrainingError> {
+        match self {
+            ColorTraining::White => Ok(Color::White),
+            ColorTraining::Black => Ok(Color::Black),
+        }
+    }
+
+    
+}
 
 #[derive(PartialEq, Debug)]
 pub struct TrainingSession {
@@ -47,24 +71,22 @@ impl TrainingSession {
             .ok_or(TrainingError::WrongMove)
     }
 
-    pub fn make_move(
+    pub fn apply_user_move(
         &mut self,
         chess_move: &str,
-    ) -> Result<String, TrainingError> {
-        let mut rng = rand::rng();
-
+    ) -> Result<MoveEvent, TrainingError> {
         let current_available_moves = match self
             .opening_tree
             .available_moves(&self.current_state.current_path)
         {
             Some(moves) => moves,
             None => {
-                return Ok("The line is completed".to_string());
+                return Ok(MoveEvent::CompletedLine);
             }
         };
 
         if !current_available_moves.contains(&chess_move) {
-            return Ok("Wrong move".to_string());
+            return Ok(MoveEvent::WrongMove);
         }
 
         let parsed_move: San = chess_move
@@ -84,6 +106,14 @@ impl TrainingSession {
 
         self.current_state.move_to(move_idx);
 
+        Ok(MoveEvent::CorrectMove)
+    }
+
+    pub fn apply_computer_move(
+        &mut self,
+    ) -> Result<MoveEvent, TrainingError> {
+        let mut rng = rand::rng();
+
         let current_available_moves = match self
             .opening_tree
             .available_moves(&self.current_state.current_path)
@@ -91,7 +121,7 @@ impl TrainingSession {
             Some(moves) => moves,
             None => {
                 self.line_finished = true;
-                return Ok("Congrats, you complete the line".to_string());
+                return Ok(MoveEvent::LineFinished);
             }
         };
 
@@ -118,10 +148,10 @@ impl TrainingSession {
             .is_none()
         {
             self.line_finished = true;
-            return Ok("Congrats, you complete the line".to_string());
+            return Ok(MoveEvent::LineFinished);
         }
 
-        Ok("Nice move".to_string())
+        Ok(MoveEvent::UserMove)
     }
 
     pub fn position(&self) -> &PositionState {

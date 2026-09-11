@@ -3,11 +3,18 @@ use rand::seq::SliceRandom;
 
 use crate::chess::{
     Line,
-    OpeningTree,
-    PositionState,
-    TrainingError,
-    TrainingSession,
+    OpeningTree, 
+    PositionState, 
+    TrainingError, 
+    TrainingSession, 
+    MoveEvent,
 };
+
+#[derive(Debug)]
+pub enum SessionEvent {
+    Success(MoveEvent),
+    Fail(i64)
+}
 
 pub struct OpeningsInfoStorage {
     openings: HashMap<String, Vec<Line>>,
@@ -79,11 +86,17 @@ impl UserSession {
         }
     }
 
-    pub fn make_move(
+    pub fn apply_user_move(
         &mut self,
         chess_move: &str,
-    ) -> Result<String, TrainingError> {
-        self.training_session.make_move(chess_move)
+    ) -> Result<MoveEvent, TrainingError> {
+        self.training_session.apply_user_move(chess_move)
+    }
+
+    pub fn apply_computer_move(
+        &mut self,
+    ) -> Result<MoveEvent, TrainingError> {
+        self.training_session.apply_computer_move()
     }
 
     pub fn position(&self) -> &PositionState {
@@ -138,14 +151,24 @@ impl SessionStorage {
         self.sessions.remove(&session_idx)
     }
 
-    pub fn make_move(
+    pub fn apply_user_move(
         &mut self,
         chat_id: i64,
         chess_move: &str,
-    ) -> Result<String, TrainingError> {
+    ) -> Result<SessionEvent, TrainingError> {
         match self.get_session_mut(chat_id) {
-            Some(session) => session.make_move(chess_move),
-            None => Ok("No such session".to_string()),
+            Some(session) => Ok(SessionEvent::Success(session.apply_user_move(chess_move)?)),
+            None => Ok(SessionEvent::Fail(chat_id)),
+        }
+    }
+
+    pub fn apply_computer_move(
+        &mut self,
+        chat_id: i64,
+    ) -> Result<SessionEvent, TrainingError> {
+        match self.get_session_mut(chat_id) {
+            Some(session) => Ok(SessionEvent::Success(session.apply_computer_move()?)),
+            None => Ok(SessionEvent::Fail(chat_id)),
         }
     }
 

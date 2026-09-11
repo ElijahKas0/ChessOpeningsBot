@@ -6,7 +6,7 @@ use std::{
 
 use teloxide::RequestError;
 
-use crate::chess::TrainingError;
+use crate::{bot::SessionEvent, chess::{MoveEvent, TrainingError}};
 
 #[derive(Debug)]
 pub enum BotError {
@@ -16,6 +16,8 @@ pub enum BotError {
     Telegram(RequestError),
     Http(reqwest::Error),
     Rendering(image::ImageError),
+    MoveEvent(MoveEvent),
+    SessionEvent(SessionEvent)
 }
 
 impl fmt::Display for BotError {
@@ -39,6 +41,12 @@ impl fmt::Display for BotError {
             Self::Http(err) => write!(f, "HTTP error: {err}"),
             Self::Rendering(error) => {
                 write!(f, "Rendering error: {error}")
+            }
+            Self::MoveEvent(move_event) => {
+                write!(f, "Unknown move event: {:.?}", move_event)
+            }
+            Self::SessionEvent(session_event) => {
+                write!(f, "Unknown move event: {:.?}", session_event)
             }
         }
     }

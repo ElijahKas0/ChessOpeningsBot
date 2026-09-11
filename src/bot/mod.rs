@@ -6,4 +6,5 @@ pub use commands::Commands;
 pub use storage::{
     OpeningsInfoStorage,
     SessionStorage,
+    SessionEvent,
 };

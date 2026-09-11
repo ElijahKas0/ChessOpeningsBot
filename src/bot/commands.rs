@@ -3,23 +3,29 @@ use std::sync::{Arc, Mutex};
 use teloxide::{prelude::*, types::InputFile};
 
 use crate::renderer::BoardRenderer;
-use crate::chess::errors::TrainingError;
+use crate::chess::{MoveEvent, errors::TrainingError};
 
 use super::{
     errors::BotError,
-    storage::{OpeningsInfoStorage, SessionStorage, UserSession},
+    storage::{
+        OpeningsInfoStorage, 
+        SessionStorage, 
+        UserSession, 
+        SessionEvent,
+    },
 };
 
 pub enum Commands {
     Help,
     Start,
     Openings,
-    Train(String),
+    Train(String, String),
     Move(String),
+    Board
 }
 
 const WELCOME_MESSAGE: &str = "Welcome to chess openings trainer \ntype /help to display commands";
-const COMMANDS: &str = "/help\n/start\n/openings\n/train {type opening name}";
+const COMMANDS: &str = "/help\n/start\n/openings\n/train {type opening name} {type color you want to practice}\n/board";
 
 impl Commands { 
     pub async fn process( 
@@ -52,8 +58,8 @@ impl Commands {
                     msg.chat.id, 
                     text
                 ).await?; 
-            } 
-            Commands::Train(opening_name) => { 
+            }
+            Commands::Train(opening_name, color) => {
                 if openings_storage
                     .get_opening(opening_name)
                     .is_none()
@@ -68,10 +74,10 @@ impl Commands {
                 }
 
                 let lines = openings_storage
-                                    .get_opening(opening_name)
-                                    .cloned();
+                    .get_opening(opening_name)
+                    .cloned();
 
-                                let Some(lines) = lines else {
+                let Some(lines) = lines else {
                     bot.send_message(
                         msg.chat.id,
                         format!(
@@ -88,50 +94,147 @@ impl Commands {
                     lines,
                 );
 
-                {
+                let image = {
                     let mut storage = session_storage.try_lock()?;
 
                     storage.new_session(
                         msg.chat.id.0,
                         user_session,
                     );
-                }
+
+                    let position = storage
+                        .get_position(msg.chat.id.0)
+                        .ok_or(TrainingError::SessionNotFound)?;
+
+                    renderer.render(position)?
+                };
 
                 bot.send_message(
                     msg.chat.id,
                     format!(
-                        "Training started: {opening_name}"
+                        "Training started: {opening_name} {color}"
                     ),
                 )
                 .await?;
+
+                bot.send_photo(
+                    msg.chat.id,
+                    InputFile::memory(image),
+                )
+                .caption("Starting position")
+                .await?;
+
             }
             Commands::Move(chess_move) => {
-                let (result, image) = {
+                let (user_response, computer_response, image) = {
+                    let user_response: &str;
+                    let mut computer_response: Option<&str> = None;
+
                     let mut storage = session_storage.try_lock()?;
 
                     if !storage.has_session(msg.chat.id.0) {
                         return Ok(());
                     }
 
-                    let result = storage.make_move(
+                    match storage.apply_user_move(
                         msg.chat.id.0,
                         chess_move,
-                    )?;
+                    )? {
+                        SessionEvent::Success(move_event) => match move_event {
+                            MoveEvent::CompletedLine => {
+                                user_response = "You've already finished the line";
+                            }
+                            MoveEvent::CorrectMove => {
+                                user_response = "Nice move";
+                                match storage.apply_computer_move(
+                                    msg.chat.id.0,
+                                )? {
+                                    SessionEvent::Success(move_event) => {
+                                        match move_event {
+                                            MoveEvent::LineFinished => {
+                                                computer_response = Some("The line is finished")
+                                            }
+                                            MoveEvent::UserMove => {
+                                                computer_response = Some("Your turn to move pieces")
+                                            }
+                                            _ => {
+                                                return Err(BotError::MoveEvent(move_event));
+                                            }
+                                        }
+                                    }
+                                    SessionEvent::Fail(chat_id) => {
+                                        return Err(BotError::SessionEvent(SessionEvent::Fail(chat_id)));
+                                    }
+                                }
+                            }
+                            MoveEvent::WrongMove => {
+                                user_response = "Wrong move";
+                            }
+                            _ => {
+                                return Err(BotError::MoveEvent(move_event));
+                            }
+                        }
+                        SessionEvent::Fail(chat_id) =>  {
+                            return Err(BotError::SessionEvent(SessionEvent::Fail(chat_id)));
+                        }
+                    }
+
+                    let image = match computer_response {
+                        Some(_) => {
+                            let position = storage
+                                .get_position(msg.chat.id.0)
+                                .ok_or(TrainingError::SessionNotFound)?;
+                            Some(renderer.render(position)?)
+
+                        }
+                        None => {
+                            None
+                        }
+                    };
+                    (user_response, computer_response, image)
+                };
+
+                match computer_response {
+                    Some(computer_response) => {
+                        bot.send_message(
+                            msg.chat.id,
+                            user_response
+                        )
+                        .await?;
+                        if let Some(image) = image {
+                            bot.send_photo(
+                                msg.chat.id,
+                                InputFile::memory(image),
+                            )
+                            .caption(computer_response)
+                            .await?;
+                        }
+                    }
+                    None => {
+                        bot.send_message(
+                            msg.chat.id,
+                            user_response
+                        )
+                        .await?;
+                    }
+                }
+            }
+            Commands::Board => {
+                let image = {
+                    let storage = session_storage.try_lock()?;
 
                     let position = storage
                         .get_position(msg.chat.id.0)
                         .ok_or(TrainingError::SessionNotFound)?;
 
-                    let image = renderer.render(position)?;
-
-                    (result, image)
+                    renderer.render(position)?
                 };
 
                 bot.send_photo(
                     msg.chat.id,
                     InputFile::memory(image),
                 )
-                .caption(result)
+                .caption("Current position")
                 .await?;
             }
         } 
