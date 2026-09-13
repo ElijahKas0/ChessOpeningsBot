@@ -1,6 +1,6 @@
 use rand::Rng;
 use shakmaty::{
-    Color, Move, san::San,
+    Move, san::San,
 };
 
 use super::{
@@ -20,20 +20,10 @@ pub enum MoveEvent {
     UserMove
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColorTraining {
     White,
     Black
-}
-
-impl ColorTraining {
-    pub fn training_color(&self) -> Result<Color, TrainingError> {
-        match self {
-            ColorTraining::White => Ok(Color::White),
-            ColorTraining::Black => Ok(Color::Black),
-        }
-    }
-
-    
 }
 
 #[derive(PartialEq, Debug)]
@@ -41,16 +31,16 @@ pub struct TrainingSession {
     opening_tree: OpeningTree,
     pub current_state: CurrentLineState,
     position_state: PositionState,
-    line_finished: bool,
+    pub color: ColorTraining,
 }
 
 impl TrainingSession {
-    pub fn new(lines: Vec<Line>) -> Self {
+    pub fn new(lines: Vec<Line>, color: ColorTraining) -> Self {
         let mut training_session = Self {
             opening_tree: OpeningTree::new(),
             current_state: CurrentLineState::new(),
             position_state: PositionState::new(),
-            line_finished: false,
+            color: color,
         };
 
         for line in &lines {
@@ -120,7 +110,6 @@ impl TrainingSession {
         {
             Some(moves) => moves,
             None => {
-                self.line_finished = true;
                 return Ok(MoveEvent::LineFinished);
             }
         };
@@ -147,7 +136,6 @@ impl TrainingSession {
             .available_moves(&self.current_state.current_path)
             .is_none()
         {
-            self.line_finished = true;
             return Ok(MoveEvent::LineFinished);
         }
 

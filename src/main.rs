@@ -3,8 +3,9 @@ mod chess;
 mod openings;
 mod renderer;
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc};
 
+use tokio::sync::{Mutex};
 use teloxide::prelude::*;
 
 use bot::{
@@ -29,6 +30,7 @@ fn parse_command(text: &str) -> Option<Commands> {
             "/help" => Some(Commands::Help),
             "/start" => Some(Commands::Start),
             "/openings" => Some(Commands::Openings),
+            "/board" => Some(Commands::Board),
             _ => Some(Commands::Move(text.to_string())),        
         }
     }

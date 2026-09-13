@@ -1,9 +1,10 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc};
 
+use tokio::sync::Mutex;
 use teloxide::{prelude::*, types::InputFile};
 
 use crate::renderer::BoardRenderer;
-use crate::chess::{MoveEvent, errors::TrainingError};
+use crate::chess::{training_session::ColorTraining, MoveEvent, errors::TrainingError};
 
 use super::{
     errors::BotError,
@@ -85,29 +86,59 @@ impl Commands {
                         ),
                     )
                     .await?;
-
                     return Ok(());
+                };
+
+                let training_color = match color.as_str() {
+                    "White" => ColorTraining::White,
+                    "Black" => ColorTraining::Black,
+                    color_string => {
+                        bot.send_message(
+                            msg.chat.id,
+                            format!("Unknown color: {color_string}")
+                        )
+                        .await?;
+                        return Ok(());
+                    }
                 };
 
                 let user_session = UserSession::new(
                     opening_name.to_string(),
                     lines,
+                    training_color
                 );
 
-                let image = {
-                    let mut storage = session_storage.try_lock()?;
+                let position = {
+                    let mut storage = session_storage.lock().await;
 
                     storage.new_session(
                         msg.chat.id.0,
                         user_session,
                     );
+                    
+                    let training_color = match storage.get_color(msg.chat.id.0).copied() {
+                        Some(color ) => color,
+                        None => {
+                            return Err(BotError::SessionEvent(SessionEvent::Fail(msg.chat.id.0)));
+                        }
+                    };
+
+                    if training_color == ColorTraining::Black {
+                        storage.apply_computer_move(
+                            msg.chat.id.0,
+                        )?;
+                    }
 
                     let position = storage
                         .get_position(msg.chat.id.0)
+                        .cloned()
                         .ok_or(TrainingError::SessionNotFound)?;
 
-                    renderer.render(position)?
+                    position
+                    
                 };
+
+                let image = renderer.render(&position, training_color)?;
 
                 bot.send_message(
                     msg.chat.id,
@@ -126,11 +157,11 @@ impl Commands {
 
             }
             Commands::Move(chess_move) => {
-                let (user_response, computer_response, image) = {
+                let (user_response, computer_response, position, color) = {
                     let user_response: &str;
                     let mut computer_response: Option<&str> = None;
 
-                    let mut storage = session_storage.try_lock()?;
+                    let mut storage = session_storage.lock().await;
 
                     if !storage.has_session(msg.chat.id.0) {
                         return Ok(());
@@ -179,20 +210,26 @@ impl Commands {
                         }
                     }
 
-                    let image = match computer_response {
-                        Some(_) => {
-                            let position = storage
-                                .get_position(msg.chat.id.0)
-                                .ok_or(TrainingError::SessionNotFound)?;
-                            Some(renderer.render(position)?)
+                    let (color, position) = (
+                        storage.get_color(msg.chat.id.0).unwrap().to_owned(),
+                        storage
+                        .get_position(msg.chat.id.0)
+                        .cloned()
+                        .ok_or(TrainingError::SessionNotFound)?
+                        
+                    );
 
+                    (user_response, computer_response, position, color)
+                };
+
+                let image = match computer_response {
+                        Some(_) => {
+                                Some(renderer.render(&position, color)?)
                         }
                         None => {
                             None
                         }
                     };
-                    (user_response, computer_response, image)
-                };
 
                 match computer_response {
                     Some(computer_response) => {
@@ -220,15 +257,25 @@ impl Commands {
                 }
             }
             Commands::Board => {
-                let image = {
-                    let storage = session_storage.try_lock()?;
-
-                    let position = storage
+                let (color, position) = {
+                    let storage = session_storage.lock().await;
+                    (
+                        match storage.get_color(msg.chat.id.0) {
+                            Some(color) => color.to_owned(),
+                            None => {
+                                return Err(BotError::SessionEvent(SessionEvent::Fail(msg.chat.id.0)));
+                            }
+                        },
+                    storage
                         .get_position(msg.chat.id.0)
-                        .ok_or(TrainingError::SessionNotFound)?;
+                        .cloned()
+                        .ok_or(TrainingError::SessionNotFound)?
+                    )
 
-                    renderer.render(position)?
                 };
+
+                let image = renderer.render(&position, color)?;
+
 
                 bot.send_photo(
                     msg.chat.id,

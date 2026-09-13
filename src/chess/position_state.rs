@@ -8,7 +8,7 @@ use shakmaty::{
     Square,
 };
 
-#[derive(PartialEq, Debug)]
+#[derive(PartialEq, Debug, Clone)]
 pub struct PositionState {
     pub(crate) position: Chess,
 }

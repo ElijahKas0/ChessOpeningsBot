@@ -1,7 +1,7 @@
 use std::{
     fmt,
     io,
-    sync::{Arc, PoisonError, TryLockError},
+    sync::{Arc, PoisonError},
 };
 
 use teloxide::RequestError;
@@ -46,7 +46,7 @@ impl fmt::Display for BotError {
                 write!(f, "Unknown move event: {:.?}", move_event)
             }
             Self::SessionEvent(session_event) => {
-                write!(f, "Unknown move event: {:.?}", session_event)
+                write!(f, "Unknown session event: {:.?}", session_event)
             }
         }
     }
@@ -75,15 +75,6 @@ impl From<RequestError> for BotError {
 impl<T> From<PoisonError<T>> for BotError {
     fn from(_: PoisonError<T>) -> Self {
         Self::SessionStorageLocked
-    }
-}
-
-impl<T> From<TryLockError<T>> for BotError {
-    fn from(error: TryLockError<T>) -> Self {
-        match error {
-            TryLockError::Poisoned(_) => Self::SessionStorageLocked,
-            TryLockError::WouldBlock => Self::SessionStorageBusy,
-        }
     }
 }
 

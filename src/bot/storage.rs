@@ -2,12 +2,7 @@ use std::collections::HashMap;
 use rand::seq::SliceRandom;
 
 use crate::chess::{
-    Line,
-    OpeningTree, 
-    PositionState, 
-    TrainingError, 
-    TrainingSession, 
-    MoveEvent,
+    Line, MoveEvent, OpeningTree, PositionState, TrainingError, TrainingSession, training_session::ColorTraining,
 };
 
 #[derive(Debug)]
@@ -79,11 +74,16 @@ impl UserSession {
     pub fn new(
         opening_name: String,
         lines: Vec<Line>,
+        color: ColorTraining 
     ) -> Self {
         Self {
             opening_name,
-            training_session: TrainingSession::new(lines),
+            training_session: TrainingSession::new(lines, color),
         }
+    }
+
+    pub fn get_color(&self) -> &ColorTraining {
+        &self.training_session.color
     }
 
     pub fn apply_user_move(
@@ -128,6 +128,16 @@ impl SessionStorage {
         session_idx: i64,
     ) -> Option<&UserSession> {
         self.sessions.get(&session_idx)
+    }
+
+    pub fn get_color(
+        &self,
+        session_idx: i64,
+    ) -> Option<&ColorTraining> {
+        match self.sessions.get(&session_idx) {
+            Some(user_session) => Some(user_session.get_color()),
+            None => None
+        }
     }
 
     pub fn get_session_mut(

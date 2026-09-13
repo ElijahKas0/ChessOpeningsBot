@@ -11,7 +11,7 @@ use shakmaty::{
     Square,
 };
 
-use crate::chess::PositionState;
+use crate::chess::{PositionState, training_session::ColorTraining};
 
 pub struct BoardRenderer {
     board_size: u32,
@@ -45,13 +45,14 @@ impl BoardRenderer {
     pub fn render(
         &self,
         position: &PositionState,
+        color: ColorTraining
     ) -> Result<Vec<u8>, image::ImageError> {
         let mut board = RgbaImage::new(
             self.board_size,
             self.board_size,
         );
 
-        self.draw_board(&mut board);
+        self.draw_board(&mut board,);
 
         for square in Square::ALL {
             let Some(piece) = position.get_piece(square) else {
@@ -67,7 +68,7 @@ impl BoardRenderer {
                 }
             };
 
-            let (x, y) = self.square_position(square);
+            let (x, y) = self.square_position(square, color);
 
             image::imageops::overlay(
                 &mut board,
@@ -125,16 +126,19 @@ impl BoardRenderer {
     fn square_position(
         &self,
         square: Square,
+        color: ColorTraining
     ) -> (u32, u32) {
         let file = square.file() as u32;
         let rank = square.rank() as u32;
-
-        let x = file * self.square_size;
-
-        // В PNG верхняя строка имеет y = 0,
-        // а в шахматах восьмой ранг находится сверху.
-        let y =
-            (7 - rank) * self.square_size;
+        let (x,y) = match color {
+            ColorTraining::Black => {
+                ((7-file) * self.square_size, rank * self.square_size)
+            }
+            ColorTraining::White => {
+                (file * self.square_size, (7 - rank) * self.square_size)
+            }
+        };
+        
 
         (x, y)
     }
